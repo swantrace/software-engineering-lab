@@ -7,6 +7,8 @@ function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve
 test('limits active work and preserves input order',{timeout:2000},async()=>{
   const gates=Array.from({length:4},deferred); const starts=[]; let active=0,peak=0;
   const pending=mapWithConcurrency([10,20,30,40],2,async(v,i)=>{starts.push(i);active++;peak=Math.max(peak,active);try{await gates[i].promise;return v+i;}finally{active--;}});
+  // Attach a rejection observer before the first event-loop turn.
+  pending.catch(()=>{});
   try {
     await flush(); assert.deepEqual(starts,[0,1]);
     gates[1].resolve(); await flush(); assert.deepEqual(starts,[0,1,2]);
@@ -23,6 +25,7 @@ test('rejects, stops launching work, observes in-flight rejection',{timeout:2000
   const gates=[deferred(),deferred()]; const started=[]; const failure=Error('first');
   const p=mapWithConcurrency([0,1,2],2,(_,i)=>{started.push(i);return gates[i]?.promise;});
   const observed=assert.rejects(p,e=>e===failure);
+  observed.catch(()=>{});
   try {
     await flush(); assert.deepEqual(started,[0,1]); gates[0].reject(failure); await flush();
     assert.deepEqual(started,[0,1]); await observed;
